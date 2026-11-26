@@ -19,6 +19,15 @@ export interface SelectionMenu {
   relabel(): void;
 }
 
+/**
+ * How far from a selection the system's own menu reaches, in CSS pixels, with a margin. iOS 26 lays
+ * it from 16 to 57 px above or below the selection; Android puts it past the selection handles.
+ */
+const SYSTEM_MENU_REACH = 72;
+
+/** The room the page adds under itself for a menu that ends past it. */
+const ROOM_PROPERTY = "--pbp-menu-room";
+
 /** True while the user types in a field: selections there belong to the field. */
 function editingText(): boolean {
   const active = document.activeElement;
@@ -101,11 +110,12 @@ export function createSelectionMenu(options: SelectionMenuOptions): SelectionMen
     clearTimeout(menuTimer);
     menu.hidden = true;
     menuRange = null;
+    document.documentElement.style.removeProperty(ROOM_PROPERTY);
   }
 
   /**
-   * Above the start of the selection with a mouse; below its end on touch, where the system's own
-   * selection menu takes the space above.
+   * Above the start of the selection with a mouse. On touch, below its end and past the system's
+   * own selection menu, which takes either side of the selection without telling the page which.
    */
   function place(range: Range) {
     const rects = Array.from(range.getClientRects()).filter((rect) => rect.width > 0 || rect.height > 0);
@@ -113,14 +123,24 @@ export function createSelectionMenu(options: SelectionMenuOptions): SelectionMen
     const last = rects.at(-1) ?? first;
     const box = menu.getBoundingClientRect();
     const gap = 8;
-    const above = !options.isTouch() && first.top - box.height - gap >= 0;
+    const touch = options.isTouch();
+    const above = !touch && first.top - box.height - gap >= 0;
     const anchor = above ? first : last;
-    const top = above ? first.top - box.height - gap : last.bottom + gap;
+    const top = above ? first.top - box.height - gap : last.bottom + (touch ? SYSTEM_MENU_REACH : gap);
     const width = document.documentElement.clientWidth;
     const center = anchor.left + anchor.width / 2;
     const left = Math.min(Math.max(center - box.width / 2, gap), Math.max(gap, width - box.width - gap));
     menu.style.top = `${top + window.scrollY}px`;
     menu.style.left = `${left + window.scrollX}px`;
+    makeRoom(top + box.height + gap);
+  }
+
+  /** Under the last lines, the menu ends past the page: the page grows to hold it, and the frame with it. */
+  function makeRoom(bottom: number) {
+    const root = document.documentElement.style;
+    root.removeProperty(ROOM_PROPERTY);
+    const missing = bottom - document.body.getBoundingClientRect().bottom;
+    if (missing > 0) root.setProperty(ROOM_PROPERTY, `${Math.ceil(missing)}px`);
   }
 
   /** The selected text as it reads on screen, line breaks included, without the notes it crosses. */

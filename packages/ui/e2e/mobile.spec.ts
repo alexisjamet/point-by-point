@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type FrameLocator, type Page } from "@playwright/test";
 import type { MountOptions } from "./harness/host";
 
 const MARKDOWN = "First point here. Second point here.\n\nAnother paragraph.";
@@ -108,25 +108,51 @@ test("sending from the fullscreen sheet returns inline", async ({ page }) => {
   await expect.poll(async () => (await page.evaluate(() => window.recorded)).displayModes).toEqual(["fullscreen", "inline"]);
 });
 
-test("a touch selection offers Copy and Annotate below it, once it settles", async ({ page }) => {
-  const frame = await mount(page);
-  await frame.locator("#content").evaluate((content) => {
-    const text = content.querySelector(".phrase")!.firstChild as Text;
+/** Selects the first `length` characters of the sentence that reads `sentence`. */
+async function select(frame: FrameLocator, sentence: string, length: number) {
+  await frame.locator(".phrase", { hasText: sentence }).evaluate((phrase, end) => {
     const range = document.createRange();
-    range.setStart(text, 0);
-    range.setEnd(text, "First point".length);
+    range.setStart(phrase.firstChild!, 0);
+    range.setEnd(phrase.firstChild!, end);
     getSelection()!.removeAllRanges();
     getSelection()!.addRange(range);
-  });
+  }, length);
+}
+
+// Where iOS lays its own selection menu: up to 57 px above the selection or below it.
+const SYSTEM_MENU = 57;
+
+test("a touch selection offers Copy and Annotate below it, clear of the system menu, once it settles", async ({ page }) => {
+  const frame = await mount(page);
+  await select(frame, "First point here.", "First point".length);
   const menu = frame.locator(".selection-menu");
   await expect(menu).toBeVisible();
   await expect(frame.locator(".note")).toHaveCount(0);
   const box = (await menu.boundingBox())!;
   const line = (await frame.locator(".phrase").first().boundingBox())!;
-  expect(box.y).toBeGreaterThanOrEqual(line.y + line.height);
+  expect(box.y).toBeGreaterThanOrEqual(line.y + line.height + SYSTEM_MENU);
   await frame.locator(".selection-annotate").tap();
   await expect(frame.locator(".note-quote")).toHaveText("First point");
   await expect(menu).toBeHidden();
+});
+
+test("on the last line, the frame grows to hold the menu, and shrinks back after it", async ({ page }) => {
+  const frame = await mount(page);
+  const height = async () => (await page.locator("iframe").first().boundingBox())!.height;
+  const before = await height();
+  await select(frame, "Another paragraph.", "Another".length);
+  const menu = frame.locator(".selection-menu");
+  await expect(menu).toBeVisible();
+  const line = (await frame.locator(".phrase", { hasText: "Another paragraph." }).boundingBox())!;
+  const menuBottom = async () => {
+    const box = (await menu.boundingBox())!;
+    return box.y + box.height;
+  };
+  expect((await menu.boundingBox())!.y).toBeGreaterThanOrEqual(line.y + line.height + SYSTEM_MENU);
+  await expect.poll(async () => (await page.locator("iframe").first().boundingBox())!.y + (await height()) - (await menuBottom())).toBeGreaterThanOrEqual(0);
+  await frame.locator("#content").evaluate(() => getSelection()!.removeAllRanges());
+  await expect(menu).toBeHidden();
+  await expect.poll(height).toBe(before);
 });
 
 test("typing in a note is not mistaken for a passage selection", async ({ page }) => {

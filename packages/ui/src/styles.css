@@ -993,6 +993,10 @@ button:active:not(:disabled) {
 /* ---------- Selection menu ---------- */
 
 /* Next to a selection: Copy, and Annotate in the yellow of the notes. */
+body {
+  padding-bottom: var(--pbp-menu-room, 0px);
+}
+
 .selection-menu {
   position: absolute;
   z-index: 20;

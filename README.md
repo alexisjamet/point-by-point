@@ -266,9 +266,10 @@ in the chat, so you never end up with an invisible response.
 
 - Selecting a passage of more than two characters shows a menu next to it: **Copy** puts the
   passage on the clipboard, line breaks included; **Annotate** opens a note under its paragraph, or
-  returns to the passage's note if it has one. The menu sits above the selection with a mouse and
-  below it on a touch screen, clear of the system's own menu; it leaves with the selection or with
-  Escape. A drag may end past the response, below it or outside the frame: the passage is the part
+  returns to the passage's note if it has one. The menu sits above the selection with a mouse. On
+  a touch screen it sits about 70 px below it, past the system's own menu, which takes either side
+  of the selection; under the last lines, the frame grows to hold it. It leaves with the selection
+  or with Escape. A drag may end past the response, below it or outside the frame: the passage is the part
   inside the response. A selection of code alone only offers **Copy**. Pointing at or clicking the
   text proposes nothing. On a touch screen, a tap annotates its whole sentence; with the keyboard,
   the arrow keys move from sentence to sentence and Enter annotates one.

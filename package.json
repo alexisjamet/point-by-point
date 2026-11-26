@@ -13,7 +13,7 @@
     "dev": "pnpm build && pnpm --filter @point-by-point/server dev",
     "deploy": "pnpm build && pnpm --filter @point-by-point/server run deploy"
   },
-  "version": "0.35.0",
+  "version": "0.35.1",
   "engines": {
     "node": ">=22"
   }
